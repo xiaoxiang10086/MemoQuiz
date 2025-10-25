@@ -1,0 +1,737 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>失效模式数据展示</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            padding: 30px;
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #e9ecef;
+        }
+
+        .header h1 {
+            color: #333;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            color: #666;
+            font-size: 1.1em;
+        }
+
+        .nav-link {
+            display: inline-block;
+            background: #667eea;
+            color: white;
+            text-decoration: none;
+            padding: 10px 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+
+        .nav-link:hover {
+            background: #5a6fd8;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .filters {
+            background: #f8f9fa;
+            border-radius: 15px;
+            padding: 20px;
+            margin-bottom: 30px;
+            border: 2px solid #e9ecef;
+        }
+
+        .filters h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.2em;
+        }
+
+        .filter-row {
+            display: flex;
+            gap: 20px;
+            align-items: center;
+            flex-wrap: wrap;
+            margin-bottom: 15px;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            min-width: 200px;
+        }
+
+        .filter-group label {
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 5px;
+        }
+
+        .filter-group select,
+        .filter-group input {
+            padding: 8px 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 1em;
+            transition: all 0.3s ease;
+        }
+
+        .filter-group select:focus,
+        .filter-group input:focus {
+            outline: none;
+            border-color: #667eea;
+            box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+        }
+
+        .filter-actions {
+            display: flex;
+            gap: 10px;
+            align-items: end;
+        }
+
+        .btn {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 20px;
+            font-size: 1em;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn:hover {
+            background: #5a6fd8;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+
+        .btn-secondary {
+            background: #6c757d;
+        }
+
+        .btn-secondary:hover {
+            background: #5a6268;
+        }
+
+        .data-info {
+            background: #d4edda;
+            border: 2px solid #c3e6cb;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: bold;
+            color: #155724;
+        }
+
+        .table-container {
+            overflow-x: auto;
+            margin-bottom: 30px;
+        }
+
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .data-table th {
+            background: #667eea;
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        .data-table td {
+            padding: 15px;
+            border-bottom: 1px solid #e9ecef;
+            vertical-align: top;
+        }
+
+        .data-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .data-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        .sequence-col {
+            width: 80px;
+            text-align: center;
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .failure-mode-col {
+            min-width: 200px;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .importance-col {
+            width: 120px;
+            text-align: center;
+        }
+
+        .sortable-header {
+            cursor: pointer;
+            user-select: none;
+            position: relative;
+            padding-right: 20px;
+        }
+
+        .sortable-header:hover {
+            background: rgba(102, 126, 234, 0.3);
+            border-radius: 5px;
+            color: #fff;
+            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+        }
+
+        .sort-icon {
+            position: absolute;
+            right: 5px;
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 0.8em;
+        }
+
+        .importance-badge {
+            display: inline-block;
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .importance-I {
+            background: #dc3545;
+            color: white;
+        }
+
+        .importance-II {
+            background: #ffc107;
+            color: #333;
+        }
+
+        .importance-III {
+            background: #28a745;
+            color: white;
+        }
+
+        .description-col {
+            min-width: 300px;
+            line-height: 1.5;
+            color: #555;
+        }
+
+        .pagination {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 10px;
+            margin-top: 30px;
+        }
+
+        .pagination button {
+            background: #667eea;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 10px 15px;
+            font-size: 1em;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .pagination button:hover:not(:disabled) {
+            background: #5a6fd8;
+            transform: translateY(-2px);
+        }
+
+        .pagination button:disabled {
+            background: #6c757d;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .pagination-info {
+            color: #666;
+            font-weight: bold;
+            margin: 0 20px;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 1.2em;
+        }
+
+        .error {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            text-align: center;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-size: 1.2em;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+            
+            .header h1 {
+                font-size: 2em;
+            }
+            
+            .filter-row {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .filter-group {
+                min-width: auto;
+            }
+            
+            .data-table {
+                font-size: 0.9em;
+            }
+            
+            .data-table th,
+            .data-table td {
+                padding: 10px 8px;
+            }
+            
+            .description-col {
+                min-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <a href="/" class="nav-link">← 返回刷题页面</a>
+            <h1>失效模式数据展示</h1>
+            <p>查看所有失效模式数据，支持筛选和分页</p>
+        </div>
+
+        <div class="filters">
+            <h3>筛选条件</h3>
+            <div class="filter-row">
+                <div class="filter-group">
+                    <label for="failure-mode-filter">失效模式：</label>
+                    <input type="text" id="failure-mode-filter" placeholder="输入关键词进行模糊搜索，如：内衬纸">
+                </div>
+                <div class="filter-group">
+                    <label for="importance-filter">重要程度：</label>
+                    <select id="importance-filter">
+                        <option value="">全部</option>
+                    </select>
+                </div>
+                <div class="filter-actions">
+                    <button class="btn" id="apply-filters">应用筛选</button>
+                    <button class="btn btn-secondary" id="clear-filters">清除筛选</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="data-info" class="data-info" style="display: none;">
+            正在加载数据...
+        </div>
+
+        <div id="loading" class="loading">
+            正在加载数据...
+        </div>
+
+        <div id="error-container" class="error" style="display: none;">
+            <div id="error-message"></div>
+        </div>
+
+        <div id="data-container" style="display: none;">
+            <div class="table-container">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th class="sequence-col">序号</th>
+                            <th class="failure-mode-col">失效模式</th>
+                            <th class="importance-col sortable-header" id="importance-header">
+                                重要程度
+                                <span class="sort-icon" id="importance-sort-icon">↕</span>
+                            </th>
+                            <th class="description-col">定义说明</th>
+                        </tr>
+                    </thead>
+                    <tbody id="data-table-body">
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="pagination" id="pagination">
+            </div>
+        </div>
+
+        <div id="no-data" class="no-data" style="display: none;">
+            没有找到符合条件的数据
+        </div>
+    </div>
+
+    <script>
+        class DataViewer {
+            constructor() {
+                this.currentPage = 1;
+                this.perPage = 20;
+                this.filters = {
+                    failure_mode: '',
+                    importance: ''
+                };
+                this.sortOrder = 'default'; // default, asc, desc
+                this.allData = [];
+                this.filteredData = [];
+                this.init();
+            }
+
+            async init() {
+                this.bindEvents();
+                await this.loadData();
+            }
+
+            bindEvents() {
+                // 筛选按钮
+                document.getElementById('apply-filters').addEventListener('click', () => {
+                    this.applyFilters();
+                });
+
+                // 清除筛选按钮
+                document.getElementById('clear-filters').addEventListener('click', () => {
+                    this.clearFilters();
+                });
+
+                // 失效模式输入框实时搜索
+                document.getElementById('failure-mode-filter').addEventListener('input', () => {
+                    // 延迟500ms执行搜索，避免频繁请求
+                    clearTimeout(this.searchTimeout);
+                    this.searchTimeout = setTimeout(() => {
+                        this.applyFilters();
+                    }, 500);
+                });
+
+                // 重要程度选择变化时自动应用
+                document.getElementById('importance-filter').addEventListener('change', () => {
+                    this.applyFilters();
+                });
+
+                // 重要程度排序
+                document.getElementById('importance-header').addEventListener('click', () => {
+                    this.toggleImportanceSort();
+                });
+            }
+
+            async loadData() {
+                try {
+                    this.showLoading();
+                    const response = await fetch('/api/get_all_data');
+                    const result = await response.json();
+                    
+                    this.allData = result.data;
+                    this.filteredData = result.data;
+                    this.populateFilters(result.filters);
+                    this.displayData(result);
+                    this.hideLoading();
+                } catch (error) {
+                    this.showError('加载数据失败：' + error.message);
+                }
+            }
+
+            populateFilters(filters) {
+                // 填充重要程度筛选选项
+                const importanceSelect = document.getElementById('importance-filter');
+                importanceSelect.innerHTML = '<option value="">全部</option>';
+                filters.importance_levels.forEach(level => {
+                    const option = document.createElement('option');
+                    option.value = level;
+                    option.textContent = level;
+                    importanceSelect.appendChild(option);
+                });
+            }
+
+            async applyFilters() {
+                try {
+                    this.filters.failure_mode = document.getElementById('failure-mode-filter').value;
+                    this.filters.importance = document.getElementById('importance-filter').value;
+                    
+                    this.currentPage = 1; // 重置到第一页
+                    await this.loadFilteredData();
+                } catch (error) {
+                    this.showError('应用筛选失败：' + error.message);
+                }
+            }
+
+            async loadFilteredData() {
+                try {
+                    this.showLoading();
+                    
+                    // 获取所有筛选后的数据（不分页）
+                    const allDataParams = new URLSearchParams({
+                        page: 1,
+                        per_page: 9999, // 获取所有数据
+                        failure_mode: this.filters.failure_mode,
+                        importance: this.filters.importance
+                    });
+                    
+                    const response = await fetch(`/api/get_all_data?${allDataParams}`);
+                    const result = await response.json();
+                    
+                    // 保存所有筛选后的数据
+                    this.filteredData = result.data;
+                    
+                    // 应用排序
+                    this.applySorting();
+                    this.hideLoading();
+                } catch (error) {
+                    this.showError('加载筛选数据失败：' + error.message);
+                }
+            }
+
+            displayData(result) {
+                const dataInfo = document.getElementById('data-info');
+                const dataContainer = document.getElementById('data-container');
+                const noData = document.getElementById('no-data');
+                const tableBody = document.getElementById('data-table-body');
+
+                // 处理数据，可能是直接传入的数据数组或包含pagination的对象
+                let data, pagination;
+                if (Array.isArray(result)) {
+                    // 对于数组，需要先获取分页信息，然后获取当前页的数据
+                    pagination = this.getPaginationInfo(result);
+                    data = pagination.data; // 使用分页后的数据
+                } else {
+                    data = result.data;
+                    pagination = result.pagination;
+                }
+
+                if (data.length === 0) {
+                    dataContainer.style.display = 'none';
+                    noData.style.display = 'block';
+                    dataInfo.style.display = 'none';
+                    return;
+                }
+
+                // 显示数据信息
+                dataInfo.textContent = `共找到 ${pagination.total_items} 条数据，当前显示第 ${pagination.current_page} 页，共 ${pagination.total_pages} 页`;
+                dataInfo.style.display = 'block';
+
+                // 填充表格数据
+                tableBody.innerHTML = '';
+                data.forEach((item, index) => {
+                    const row = document.createElement('tr');
+                    const sequenceNumber = (pagination.current_page - 1) * pagination.per_page + index + 1;
+                    
+                    row.innerHTML = `
+                        <td class="sequence-col">${sequenceNumber}</td>
+                        <td class="failure-mode-col">${item.failure_mode}</td>
+                        <td class="importance-col">
+                            <span class="importance-badge importance-${item.importance}">${item.importance}</span>
+                        </td>
+                        <td class="description-col">${item.description}</td>
+                    `;
+                    tableBody.appendChild(row);
+                });
+
+                // 显示分页
+                this.displayPagination(pagination);
+                
+                dataContainer.style.display = 'block';
+                noData.style.display = 'none';
+            }
+
+            displayPagination(pagination) {
+                const paginationContainer = document.getElementById('pagination');
+                paginationContainer.innerHTML = '';
+
+                // 上一页按钮
+                const prevBtn = document.createElement('button');
+                prevBtn.textContent = '上一页';
+                prevBtn.disabled = !pagination.has_prev;
+                prevBtn.addEventListener('click', () => {
+                    if (pagination.has_prev) {
+                        this.currentPage = pagination.current_page - 1;
+                        this.loadFilteredData();
+                    }
+                });
+                paginationContainer.appendChild(prevBtn);
+
+                // 页码信息
+                const pageInfo = document.createElement('span');
+                pageInfo.className = 'pagination-info';
+                pageInfo.textContent = `第 ${pagination.current_page} 页，共 ${pagination.total_pages} 页`;
+                paginationContainer.appendChild(pageInfo);
+
+                // 下一页按钮
+                const nextBtn = document.createElement('button');
+                nextBtn.textContent = '下一页';
+                nextBtn.disabled = !pagination.has_next;
+                nextBtn.addEventListener('click', () => {
+                    if (pagination.has_next) {
+                        this.currentPage = pagination.current_page + 1;
+                        this.loadFilteredData();
+                    }
+                });
+                paginationContainer.appendChild(nextBtn);
+            }
+
+            clearFilters() {
+                document.getElementById('failure-mode-filter').value = '';
+                document.getElementById('importance-filter').value = '';
+                this.filters = {
+                    failure_mode: '',
+                    importance: ''
+                };
+                this.currentPage = 1;
+                this.loadFilteredData();
+            }
+
+            toggleImportanceSort() {
+                // 切换排序状态：default -> asc -> desc -> default
+                if (this.sortOrder === 'default') {
+                    this.sortOrder = 'asc';
+                } else if (this.sortOrder === 'asc') {
+                    this.sortOrder = 'desc';
+                } else {
+                    this.sortOrder = 'default';
+                }
+                
+                this.updateSortIcon();
+                this.applySorting();
+            }
+
+            updateSortIcon() {
+                const icon = document.getElementById('importance-sort-icon');
+                switch (this.sortOrder) {
+                    case 'asc':
+                        icon.textContent = '↑';
+                        break;
+                    case 'desc':
+                        icon.textContent = '↓';
+                        break;
+                    default:
+                        icon.textContent = '↕';
+                        break;
+                }
+            }
+
+            applySorting() {
+                let dataToDisplay;
+                if (this.sortOrder === 'default') {
+                    // 默认排序，按原始顺序
+                    dataToDisplay = this.filteredData;
+                } else {
+                    // 按重要程度排序
+                    dataToDisplay = [...this.filteredData].sort((a, b) => {
+                        const order = ['Ⅰ', 'Ⅱ', 'Ⅲ'];
+                        const aIndex = order.indexOf(a.importance);
+                        const bIndex = order.indexOf(b.importance);
+                        
+                        if (this.sortOrder === 'asc') {
+                            return aIndex - bIndex;
+                        } else {
+                            return bIndex - aIndex;
+                        }
+                    });
+                }
+                
+                // 应用分页
+                this.displayData(dataToDisplay);
+            }
+
+            getPaginationInfo(data) {
+                const totalItems = data.length;
+                const totalPages = Math.ceil(totalItems / this.perPage);
+                const startIndex = (this.currentPage - 1) * this.perPage;
+                const endIndex = startIndex + this.perPage;
+                const pageData = data.slice(startIndex, endIndex);
+                
+                return {
+                    current_page: this.currentPage,
+                    total_pages: totalPages,
+                    total_items: totalItems,
+                    per_page: this.perPage,
+                    has_prev: this.currentPage > 1,
+                    has_next: this.currentPage < totalPages,
+                    data: pageData
+                };
+            }
+
+            showLoading() {
+                document.getElementById('loading').style.display = 'block';
+                document.getElementById('data-container').style.display = 'none';
+                document.getElementById('no-data').style.display = 'none';
+                document.getElementById('error-container').style.display = 'none';
+            }
+
+            hideLoading() {
+                document.getElementById('loading').style.display = 'none';
+            }
+
+            showError(message) {
+                document.getElementById('error-message').textContent = message;
+                document.getElementById('error-container').style.display = 'block';
+                document.getElementById('loading').style.display = 'none';
+                document.getElementById('data-container').style.display = 'none';
+                document.getElementById('no-data').style.display = 'none';
+            }
+        }
+
+        // 初始化应用
+        document.addEventListener('DOMContentLoaded', () => {
+            new DataViewer();
+        });
+    </script>
+</body>
+</html>
