@@ -4,8 +4,42 @@ import random
 import json
 import os
 import openpyxl
+from collections import defaultdict
 
 app = Flask(__name__)
+
+# 错误记录存储文件路径
+ERROR_RECORDS_FILE = 'error_records.json'
+
+# 错误记录存储 - 存储每道题的错误次数
+error_records = defaultdict(int)  # {question_id: error_count}
+
+def load_error_records():
+    """从JSON文件加载错误记录"""
+    global error_records
+    try:
+        if os.path.exists(ERROR_RECORDS_FILE):
+            with open(ERROR_RECORDS_FILE, 'r', encoding='utf-8') as f:
+                data = json.load(f)
+                error_records = defaultdict(int, data)
+                print(f"已加载 {len(error_records)} 条历史错误记录")
+        else:
+            print("未找到历史错误记录文件，将创建新的记录")
+    except Exception as e:
+        print(f"加载错误记录失败: {e}")
+        error_records = defaultdict(int)
+
+def save_error_records():
+    """保存错误记录到JSON文件"""
+    try:
+        with open(ERROR_RECORDS_FILE, 'w', encoding='utf-8') as f:
+            json.dump(dict(error_records), f, ensure_ascii=False, indent=2)
+        print(f"已保存 {len(error_records)} 条错误记录到文件")
+    except Exception as e:
+        print(f"保存错误记录失败: {e}")
+
+# 应用启动时加载历史数据
+load_error_records()
 
 def load_data_from_excel():
     """从Excel文件加载数据"""
@@ -142,6 +176,7 @@ def check_answer():
     data = request.json
     user_importance = data.get('importance')
     user_fill_numbers = data.get('fill_numbers', [])
+    is_final_submission = data.get('is_final_submission', False)  # 是否为最终提交
     
     if not quiz_manager.current_question:
         return jsonify({'error': 'No current question'})
@@ -189,6 +224,17 @@ def check_answer():
     
     correct_importance_frontend = reverse_importance_map.get(correct_importance, correct_importance)
     
+    # 记录错误次数（仅针对数字填空模式）
+    # 只判断数字填写是否有错误，不考虑重要程度
+    is_number_mode = quiz_manager.has_numbers(quiz_manager.current_question['description'])
+    
+    # 只有在最终提交且数字填空错误时才记录错误
+    if is_number_mode and not fill_correct and is_final_submission:
+        question_id = quiz_manager.current_question['id']
+        error_records[question_id] += 1
+        # 立即保存到JSON文件
+        save_error_records()
+    
     return jsonify({
         'correct': is_correct and fill_correct,
         'importance_correct': is_correct,
@@ -214,6 +260,61 @@ def set_mode():
 def data_page():
     """数据展示页面"""
     return render_template('data.html')
+
+@app.route('/history')
+def history_page():
+    """历史记录页面"""
+    return render_template('history.html')
+
+@app.route('/api/get_error_records')
+def get_error_records():
+    """获取错误记录统计"""
+    # 获取所有数字填空模式的题目
+    number_questions = [q for q in SAMPLE_DATA if quiz_manager.has_numbers(q['description'])]
+    
+    # 创建错误统计列表
+    error_stats = []
+    for question in number_questions:
+        question_id = question['id']
+        error_count = error_records.get(question_id, 0)
+        
+        if error_count > 0:  # 只显示有错误记录的题目
+            error_stats.append({
+                'id': question_id,
+                'failure_mode': question['failure_mode'],
+                'description': question['description'],
+                'importance': question['importance'],
+                'error_count': error_count
+            })
+    
+    # 按错误次数从高到低排序
+    error_stats.sort(key=lambda x: x['error_count'], reverse=True)
+    
+    return jsonify({
+        'error_records': error_stats,
+        'total_errors': sum(error_records.values()),
+        'total_questions_with_errors': len(error_stats)
+    })
+
+@app.route('/api/save_error_records', methods=['POST'])
+def api_save_error_records():
+    """手动保存错误记录"""
+    try:
+        save_error_records()
+        return jsonify({'success': True, 'message': '错误记录已保存'})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'保存失败: {str(e)}'})
+
+@app.route('/api/clear_error_records', methods=['POST'])
+def clear_error_records():
+    """清空所有错误记录"""
+    global error_records
+    try:
+        error_records.clear()
+        save_error_records()
+        return jsonify({'success': True, 'message': '历史记录已清空'})
+    except Exception as e:
+        return jsonify({'success': False, 'message': f'清空失败: {str(e)}'})
 
 @app.route('/api/get_all_data')
 def get_all_data():

@@ -490,7 +490,10 @@
 <body>
     <div class="container">
         <div class="header">
-            <a href="/data" class="nav-link" style="display: inline-block; margin-bottom: 20px;">📊 查看所有数据</a>
+            <div style="margin-bottom: 20px;">
+                <a href="/data" class="nav-link" style="display: inline-block; margin-right: 10px;">📊 查看所有数据</a>
+                <a href="/history" class="nav-link" style="display: inline-block;">📈 历史记录</a>
+            </div>
             <h1>失效模式刷题系统</h1>
             <p>检测您对失效模式重要程度的记忆效果</p>
         </div>
@@ -554,6 +557,7 @@
                 this.selectedImportance = null;
                 this.fillNumbers = [];
                 this.currentMode = 'mixed';
+                this.isAnswerSubmitted = false; // 标记答案是否已提交
                 this.init();
             }
 
@@ -579,12 +583,25 @@
 
                 // 下一题按钮
                 document.getElementById('next-btn').addEventListener('click', () => {
-                    this.loadQuestion();
+                    this.submitCurrentQuestion();
                 });
 
                 // 显示答案按钮
                 document.getElementById('show-answer-btn').addEventListener('click', () => {
                     this.showAnswer();
+                });
+
+                // 添加回车键监听
+                document.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter') {
+                        if (this.currentQuestion && this.currentQuestion.needs_fill && !this.isAnswerSubmitted) {
+                            // 数字填空模式且未提交：提交答案
+                            this.submitAnswer();
+                        } else {
+                            // 其他情况或已提交：下一题（也会进行提交）
+                            this.submitCurrentQuestion();
+                        }
+                    }
                 });
             }
 
@@ -653,6 +670,7 @@
                 // 重置状态
                 this.selectedImportance = null;
                 this.fillNumbers = [];
+                this.isAnswerSubmitted = false; // 重置提交状态
                 this.clearSelection();
                 this.hideAnswer();
                 this.hideResult();
@@ -744,6 +762,10 @@
 
             async checkImportanceAnswer(selectedImportance) {
                 try {
+                    // 对于数字填空模式，只有在填空完成时才进行完整检查
+                    const isNumberMode = this.currentQuestion && this.currentQuestion.needs_fill;
+                    const hasCompleteFillAnswers = !isNumberMode || (this.fillNumbers.length > 0 && this.fillNumbers.every(num => num !== ''));
+                    
                     const response = await fetch('/api/check_answer', {
                         method: 'POST',
                         headers: {
@@ -801,6 +823,70 @@
                     this.showResult(result);
                 } catch (error) {
                     this.showError('检查答案失败：' + error.message);
+                }
+            }
+
+            async submitAnswer() {
+                // 检查填空是否完整
+                if (this.currentQuestion && this.currentQuestion.needs_fill) {
+                    const hasEmptyAnswers = this.fillNumbers.some(num => num === '' || num === null || num === undefined);
+                    if (hasEmptyAnswers) {
+                        alert('请填写所有数字！');
+                        return;
+                    }
+                }
+
+                try {
+                    const response = await fetch('/api/check_answer', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                        },
+                        body: JSON.stringify({ 
+                            importance: this.selectedImportance,
+                            fill_numbers: this.fillNumbers,
+                            is_final_submission: true  // 标记为最终提交
+                        })
+                    });
+                    
+                    const result = await response.json();
+                    this.showResult(result);
+                    this.isAnswerSubmitted = true; // 标记答案已提交
+                } catch (error) {
+                    this.showError('提交答案失败：' + error.message);
+                }
+            }
+
+            async submitCurrentQuestion() {
+                // 如果当前题目还没有提交，先提交
+                if (!this.isAnswerSubmitted && this.currentQuestion) {
+                    try {
+                        const response = await fetch('/api/check_answer', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                            },
+                            body: JSON.stringify({ 
+                                importance: this.selectedImportance,
+                                fill_numbers: this.fillNumbers,
+                                is_final_submission: true  // 标记为最终提交
+                            })
+                        });
+                        
+                        const result = await response.json();
+                        this.showResult(result);
+                        this.isAnswerSubmitted = true; // 标记答案已提交
+                        
+                        // 延迟一下再加载下一题，让用户看到结果
+                        setTimeout(() => {
+                            this.loadQuestion();
+                        }, 1000);
+                    } catch (error) {
+                        this.showError('提交答案失败：' + error.message);
+                    }
+                } else {
+                    // 如果已经提交过，直接加载下一题
+                    this.loadQuestion();
                 }
             }
 
